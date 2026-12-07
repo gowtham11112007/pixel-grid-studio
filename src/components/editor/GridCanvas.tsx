@@ -182,17 +182,23 @@ export function GridCanvas({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
 
-    // Subtle workspace backdrop
-    ctx.fillStyle = '#F1F5F9';
+    // Warm drafting desk backdrop with subtle architectural dot matrix
+    ctx.fillStyle = '#F3F1EC';
     ctx.fillRect(0, 0, size.width, size.height);
 
     const cellPx = getScaledCellSize(viewport);
     const gridW = project.cols * cellPx;
     const gridH = project.rows * cellPx;
 
-    // Sheet drop card backdrop
+    // Physical paper sheet with soft studio shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(24, 24, 27, 0.08)';
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 6;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(viewport.panX, viewport.panY, gridW, gridH);
+    ctx.restore();
 
     // Determine visible cell window for high FPS even on 150x150 grids
     const minCol = Math.max(1, Math.floor((0 - viewport.panX) / cellPx) + 1);
@@ -380,7 +386,7 @@ export function GridCanvas({
     // Highlight active Row-by-Row guide band
     if (highlightGuideRow !== null && highlightGuideRow >= 1 && highlightGuideRow <= project.rows) {
       const guideRowRect = coordToCanvasRect(1, highlightGuideRow, viewport);
-      ctx.strokeStyle = '#4F46E5';
+      ctx.strokeStyle = '#2563EB';
       ctx.lineWidth = 2;
       ctx.strokeRect(viewport.panX, guideRowRect.y, gridW, cellPx);
     }
@@ -389,7 +395,7 @@ export function GridCanvas({
     if (project.highlightRowCol && selectedCoord) {
       const selColRect = coordToCanvasRect(selectedCoord.col, 1, viewport);
       const selRowRect = coordToCanvasRect(1, selectedCoord.row, viewport);
-      ctx.fillStyle = 'rgba(79, 70, 229, 0.08)';
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.07)';
       ctx.fillRect(selColRect.x, viewport.panY, cellPx, gridH);
       ctx.fillRect(viewport.panX, selRowRect.y, gridW, cellPx);
     }
@@ -400,9 +406,9 @@ export function GridCanvas({
         const x = viewport.panX + c * cellPx;
         const major = c % 5 === 0 || c === 0 || c === project.cols;
         ctx.strokeStyle = major
-          ? 'rgba(71, 85, 105, 0.55)'
-          : 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = major ? 1.15 : 0.65;
+          ? 'rgba(37, 99, 235, 0.34)'
+          : 'rgba(120, 113, 108, 0.24)';
+        ctx.lineWidth = major ? 1.1 : 0.65;
         ctx.beginPath();
         ctx.moveTo(x, viewport.panY);
         ctx.lineTo(x, viewport.panY + gridH);
@@ -412,9 +418,9 @@ export function GridCanvas({
         const y = viewport.panY + r * cellPx;
         const major = r % 5 === 0 || r === 0 || r === project.rows;
         ctx.strokeStyle = major
-          ? 'rgba(71, 85, 105, 0.55)'
-          : 'rgba(148, 163, 184, 0.35)';
-        ctx.lineWidth = major ? 1.15 : 0.65;
+          ? 'rgba(37, 99, 235, 0.34)'
+          : 'rgba(120, 113, 108, 0.24)';
+        ctx.lineWidth = major ? 1.1 : 0.65;
         ctx.beginPath();
         ctx.moveTo(viewport.panX, y);
         ctx.lineTo(viewport.panX + gridW, y);
@@ -423,7 +429,7 @@ export function GridCanvas({
     }
 
     // Outer pattern boundary
-    ctx.strokeStyle = '#64748B';
+    ctx.strokeStyle = '#78716C';
     ctx.lineWidth = 1.25;
     ctx.strokeRect(viewport.panX, viewport.panY, gridW, gridH);
 
@@ -436,9 +442,9 @@ export function GridCanvas({
       );
       const selW = (selectionBounds.maxCol - selectionBounds.minCol + 1) * cellPx;
       const selH = (selectionBounds.maxRow - selectionBounds.minRow + 1) * cellPx;
-      ctx.fillStyle = 'rgba(79, 70, 229, 0.14)';
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.12)';
       ctx.fillRect(topLeft.x, topLeft.y, selW, selH);
-      ctx.strokeStyle = '#4F46E5';
+      ctx.strokeStyle = '#2563EB';
       ctx.lineWidth = 2;
       ctx.strokeRect(topLeft.x, topLeft.y, selW, selH);
     }
@@ -449,7 +455,7 @@ export function GridCanvas({
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 3;
       ctx.strokeRect(rect.x + 1, rect.y + 1, Math.max(2, rect.size - 2), Math.max(2, rect.size - 2));
-      ctx.strokeStyle = '#4F46E5';
+      ctx.strokeStyle = '#2563EB';
       ctx.lineWidth = 2;
       ctx.strokeRect(rect.x, rect.y, rect.size, rect.size);
     }
@@ -739,7 +745,7 @@ export function GridCanvas({
   return (
     <div
       ref={containerRef}
-      className="relative flex-1 h-full overflow-hidden bg-slate-100 select-none"
+      className="relative flex-1 h-full overflow-hidden bg-[#F3F1EC] select-none"
     >
       <div
         className="grid h-full w-full"
@@ -750,7 +756,7 @@ export function GridCanvas({
       >
         {project.showCoordinates && (
           <div
-            className="border-r border-b border-slate-200 bg-white flex items-center justify-center text-[10px] font-mono-coord font-semibold text-slate-500"
+            className="border-r border-b border-[#E4E1D8] bg-[#FAF9F6] flex items-center justify-center text-[10px] font-mono-coord font-bold text-stone-500"
             title={`Sheet: ${formatUnitLabel(physW, project.sheetConfig.unit)} × ${formatUnitLabel(physH, project.sheetConfig.unit)}`}
           >
             {project.sheetConfig.unit}
@@ -761,7 +767,7 @@ export function GridCanvas({
           <canvas
             ref={topRulerRef}
             style={{ width: size.width, height: RULER_PX }}
-            className="border-b border-slate-200 bg-white block"
+            className="border-b border-[#E4E1D8] bg-[#FAF9F6] block"
           />
         )}
 
@@ -769,7 +775,7 @@ export function GridCanvas({
           <canvas
             ref={leftRulerRef}
             style={{ width: RULER_PX, height: size.height }}
-            className="border-r border-slate-200 bg-white block"
+            className="border-r border-[#E4E1D8] bg-[#FAF9F6] block"
           />
         )}
 
@@ -787,17 +793,18 @@ export function GridCanvas({
             aria-label="Interactive Pattern Grid Canvas"
           />
 
-          {/* Live Hover & Coordinate Pill */}
-          <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-slate-200/90 bg-white/95 backdrop-blur px-2.5 py-1 shadow-xs text-[11px] text-slate-700">
-            <span className="font-mono-coord font-semibold text-indigo-700">
+          {/* Floating Glassmorphic Coordinate HUD */}
+          <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-xl border border-[#DFDCD2] bg-white/92 backdrop-blur-md px-3 py-1.5 shadow-sm text-[11px] text-zinc-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+            <span className="font-mono-coord font-bold text-zinc-900">
               {hoverCoord
                 ? `(${hoverCoord.col}, ${hoverCoord.row})`
                 : selectedCoord
                   ? `Sel (${selectedCoord.col}, ${selectedCoord.row})`
                   : `${project.cols}×${project.rows}`}
             </span>
-            <span className="text-slate-300">|</span>
-            <span className="font-mono-coord text-slate-500">
+            <span className="text-stone-300">|</span>
+            <span className="font-mono-coord font-medium text-stone-500">
               {Math.round(viewport.zoom * 100)}%
             </span>
           </div>
@@ -823,7 +830,7 @@ function drawTopRuler(
   if (!ctx) return;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FAF9F6';
   ctx.fillRect(0, 0, width, RULER_PX);
 
   const cellPx = getScaledCellSize(viewport);
@@ -840,17 +847,17 @@ function drawTopRuler(
     const isHover = hoverCoord?.col === c;
 
     if (isSelected) {
-      ctx.fillStyle = '#EEF2FF';
+      ctx.fillStyle = '#EFF6FF';
       ctx.fillRect(x, 0, cellPx, RULER_PX);
-      ctx.fillStyle = '#4F46E5';
-      ctx.fillRect(x, RULER_PX - 2, cellPx, 2);
+      ctx.fillStyle = '#2563EB';
+      ctx.fillRect(x, RULER_PX - 2.5, cellPx, 2.5);
     } else if (isHover) {
-      ctx.fillStyle = '#F8FAFC';
+      ctx.fillStyle = '#F3F1EC';
       ctx.fillRect(x, 0, cellPx, RULER_PX);
     }
 
     // Tick mark
-    ctx.strokeStyle = c % 5 === 0 ? '#94A3B8' : '#E2E8F0';
+    ctx.strokeStyle = c % 5 === 0 ? '#78716C' : '#D6D2C8';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x, RULER_PX - 6);
@@ -858,8 +865,8 @@ function drawTopRuler(
     ctx.stroke();
 
     if (isSelected || c === 1 || c === project.cols || c % step === 0) {
-      ctx.fillStyle = isSelected ? '#4338CA' : '#475569';
-      ctx.font = `${isSelected ? '700' : '500'} ${cellPx < 16 ? 9 : 10}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = isSelected ? '#1D4ED8' : '#57534E';
+      ctx.font = `${isSelected ? '700' : '600'} ${cellPx < 16 ? 9 : 10}px "JetBrains Mono", monospace`;
       ctx.fillText(String(c), x + cellPx / 2, RULER_PX / 2);
     }
   }
@@ -881,7 +888,7 @@ function drawLeftRuler(
   if (!ctx) return;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#FFFFFF';
+  ctx.fillStyle = '#FAF9F6';
   ctx.fillRect(0, 0, RULER_PX, height);
 
   const cellPx = getScaledCellSize(viewport);
@@ -898,16 +905,16 @@ function drawLeftRuler(
     const isHover = hoverCoord?.row === r;
 
     if (isSelected) {
-      ctx.fillStyle = '#EEF2FF';
+      ctx.fillStyle = '#EFF6FF';
       ctx.fillRect(0, y, RULER_PX, cellPx);
-      ctx.fillStyle = '#4F46E5';
-      ctx.fillRect(RULER_PX - 2, y, 2, cellPx);
+      ctx.fillStyle = '#2563EB';
+      ctx.fillRect(RULER_PX - 2.5, y, 2.5, cellPx);
     } else if (isHover) {
-      ctx.fillStyle = '#F8FAFC';
+      ctx.fillStyle = '#F3F1EC';
       ctx.fillRect(0, y, RULER_PX, cellPx);
     }
 
-    ctx.strokeStyle = r % 5 === 0 ? '#94A3B8' : '#E2E8F0';
+    ctx.strokeStyle = r % 5 === 0 ? '#78716C' : '#D6D2C8';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(RULER_PX - 6, y);
@@ -915,8 +922,8 @@ function drawLeftRuler(
     ctx.stroke();
 
     if (isSelected || r === 1 || r === project.rows || r % step === 0) {
-      ctx.fillStyle = isSelected ? '#4338CA' : '#475569';
-      ctx.font = `${isSelected ? '700' : '500'} ${cellPx < 16 ? 9 : 10}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = isSelected ? '#1D4ED8' : '#57534E';
+      ctx.font = `${isSelected ? '700' : '600'} ${cellPx < 16 ? 9 : 10}px "JetBrains Mono", monospace`;
       ctx.fillText(String(r), RULER_PX / 2, y + cellPx / 2);
     }
   }

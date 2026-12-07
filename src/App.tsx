@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useStudioStore } from './store/useStudioStore';
 import { TopBar } from './components/layout/TopBar';
-import { Sidebar } from './components/layout/Sidebar';
 import { HelpModal } from './components/layout/HelpModal';
 import { ToastContainer } from './components/layout/ToastContainer';
 import { ProjectsView } from './views/ProjectsView';
@@ -14,8 +13,6 @@ export function App() {
   const initialized = useStudioStore((s) => s.initialized);
   const activeNav = useStudioStore((s) => s.activeNav);
   const bootstrap = useStudioStore((s) => s.bootstrap);
-
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     void bootstrap();
@@ -77,34 +74,27 @@ export function App() {
 
   if (!initialized) {
     return (
-      <div className="h-screen flex flex-col items-center justify-center bg-slate-50 gap-3 text-slate-600">
-        <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-        <p className="text-xs font-medium">Loading PixelGrid Studio...</p>
+      <div className="h-screen flex flex-col items-center justify-center bg-drafting-desk gap-3 text-stone-600">
+        <Loader2 className="w-6 h-6 animate-spin text-zinc-900" />
+        <p className="text-xs font-medium">Opening drafting studio...</p>
       </div>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
-      <TopBar onToggleMobileMenu={() => setMobileMenuOpen((v) => !v)} />
+    <div className="h-screen flex flex-col bg-drafting-desk text-zinc-900 overflow-hidden">
+      <TopBar />
 
-      <div className="flex-1 flex min-h-0 overflow-hidden">
-        <Sidebar
-          mobileOpen={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
-        />
-
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
-          {activeNav === 'create' && <CreatePatternView />}
-          {activeNav === 'editor' && <EditorView />}
-          {activeNav === 'projects' && <ProjectsView />}
-          {activeNav === 'export' && <ExportView />}
-          {activeNav !== 'create' &&
-            activeNav !== 'editor' &&
-            activeNav !== 'projects' &&
-            activeNav !== 'export' && <CreatePatternView />}
-        </main>
-      </div>
+      <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+        {activeNav === 'create' && <CreatePatternView />}
+        {activeNav === 'editor' && <EditorView />}
+        {activeNav === 'projects' && <ProjectsView />}
+        {activeNav === 'export' && <ExportView />}
+        {activeNav !== 'create' &&
+          activeNav !== 'editor' &&
+          activeNav !== 'projects' &&
+          activeNav !== 'export' && <CreatePatternView />}
+      </main>
 
       <HelpModal />
       <ToastContainer />

@@ -2,6 +2,13 @@
 
 All notable changes to **PixelGrid Studio** are documented in this file.
 
+## [1.2.0] - 2026-12-07
+### Changed (Architectural Drafting Studio UI/UX Overhaul)
+- **Warm Drafting Studio Design System (`docs/design.md`, `index.html`, `src/index.css`):** Replaced generic indigo/slate SaaS styling with warm drafting-desk stone (`#F3F1EC` dot-matrix surface), tactile crisp paper elevation (`.paper-surface`), `Plus Jakarta Sans` + `JetBrains Mono` typography, Obsidian Ink primary actions, and Blueprint Cobalt (`#2563EB`) drafting guides.
+- **Full-Width Top Segmented Navigation (`src/components/layout/TopBar.tsx`, `src/App.tsx`):** Removed the wide left sidebar and consolidated workflow navigation (`Upload & Verify`, `Drawing Guide`, `Saved Guides`, `Print & Export`) into a sleek single-row studio header.
+- **Tactile Drafting Bench (`src/views/CreatePatternView.tsx`):** Redesigned initial upload with sample pixel-art preview cards, `Side-by-Side` vs. `Zoom Paper` stage toggle, `−`/`+` dimension steppers, and a visual detail accuracy gauge.
+- **Visual Row Strip & Spotlight Guide (`src/views/EditorView.tsx`, `src/components/editor/GridCanvas.tsx`):** Unified control strip, interactive clickable Row Strip preview above run-length steps, Colour Spotlight progress bars, physical paper drop shadow, and glassmorphic coordinate HUD.
+
 ## [1.1.0] - 2026-12-07
 ### Changed (Streamlined Paper Fit Verifier & Drawing Guide)
 - **Paper Drawability Verifier (`src/engine/paperVerifier.ts`):** Added `verifyPaperDrawability` to check uploaded drawings against user paper dimensions (`paperCols × paperRows`) before opening the guide — returning `fits_exact` (1:1 centered), `fits_scaled` (proportional fit preserving full silhouette without slicing off edges, e.g. `24×29` Penguin → `21×25` inside `21×30` paper), or `cannot_draw` (blocks tiny grids like `8×10` with minimum recommended dimensions).

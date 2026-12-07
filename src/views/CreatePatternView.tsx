@@ -12,6 +12,10 @@ import {
   RotateCw,
   Pipette,
   Grid3x3,
+  Minus,
+  Plus,
+  Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import type { ImageAdjustments } from '../types/project';
@@ -30,7 +34,7 @@ import {
 } from '../engine/paperVerifier';
 import { rgbToHex } from '../engine/palette';
 
-function createSampleSpriteDataUrl(variant: 'gem' | 'penguin_demo'): string {
+function createSampleSpriteDataUrl(variant: 'gem' | 'heart'): string {
   const size = 256;
   const gridN = 16;
   const cell = size / gridN;
@@ -86,9 +90,9 @@ function createSampleSpriteDataUrl(variant: 'gem' | 'penguin_demo'): string {
     K: '#0F172A',
     C: '#38BDF8',
     W: '#FFFFFF',
-    B: '#4F46E5',
+    B: '#2563EB',
     D: '#1E3A8A',
-    R: '#EF4444',
+    R: '#DC2626',
   };
 
   for (let r = 0; r < gridN; r++) {
@@ -131,10 +135,10 @@ export function CreatePatternView() {
   const [adjustedUrl, setAdjustedUrl] = useState<string | null>(null);
   const [adjustedImageData, setAdjustedImageData] = useState<ImageData | null>(null);
 
-  // User's physical paper dimensions (default 21 x 30 matching 21cm x 30cm sheet)
   const [paperCols, setPaperCols] = useState(21);
   const [paperRows, setPaperRows] = useState(30);
   const [maxColors, setMaxColors] = useState(12);
+  const [stageView, setStageView] = useState<'split' | 'paper'>('split');
 
   const [adjustments, setAdjustments] = useState<ImageAdjustments>(
     createDefaultImageAdjustments(),
@@ -142,6 +146,11 @@ export function CreatePatternView() {
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [pickingBgKey, setPickingBgKey] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  const [sampleThumbs] = useState(() => ({
+    gem: typeof document !== 'undefined' ? createSampleSpriteDataUrl('gem') : '',
+    heart: typeof document !== 'undefined' ? createSampleSpriteDataUrl('heart') : '',
+  }));
 
   const handleLoadImageUrl = useCallback(
     async (dataUrl: string, suggestedName?: string) => {
@@ -208,7 +217,7 @@ export function CreatePatternView() {
         setAdjustedUrl(rendered.dataUrl);
         setAdjustedImageData(rendered.imageData);
       } catch {
-        // ignore transient error
+        // ignore transient decode error
       }
     }, 60);
     return () => {
@@ -217,7 +226,6 @@ export function CreatePatternView() {
     };
   }, [originalUrl, adjustments]);
 
-  // Live Verification: Can this drawing be drawn on (paperCols x paperRows)?
   const verification: PaperVerificationResult | null = useMemo(() => {
     if (!adjustedImageData) return null;
     return verifyPaperDrawability(
@@ -231,16 +239,15 @@ export function CreatePatternView() {
     );
   }, [adjustedImageData, paperCols, paperRows, maxColors]);
 
-  // Render Source Image Canvas
   useEffect(() => {
     const canvas = sourceCanvasRef.current;
-    if (!canvas || !adjustedUrl) return;
+    if (!canvas || !adjustedUrl || stageView !== 'split') return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const img = new Image();
     img.onload = () => {
-      const maxW = 320;
-      const maxH = 300;
+      const maxW = 300;
+      const maxH = 340;
       const scale = Math.min(maxW / img.width, maxH / img.height);
       canvas.width = Math.max(1, Math.round(img.width * scale));
       canvas.height = Math.max(1, Math.round(img.height * scale));
@@ -248,9 +255,8 @@ export function CreatePatternView() {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     };
     img.src = adjustedUrl;
-  }, [adjustedUrl]);
+  }, [adjustedUrl, stageView]);
 
-  // Render Verified Paper Preview Canvas (showing exact 1..paperCols x 1..paperRows placement)
   useEffect(() => {
     const canvas = paperPreviewCanvasRef.current;
     if (!canvas || !verification) return;
@@ -258,10 +264,10 @@ export function CreatePatternView() {
     if (!ctx) return;
 
     const { cols, rows, cells } = verification.paperResult;
-    const ruler = 20;
-    const maxGridW = 300;
-    const maxGridH = 320;
-    const cellPx = Math.max(3, Math.floor(Math.min(maxGridW / cols, maxGridH / rows)));
+    const ruler = 24;
+    const maxGridW = stageView === 'paper' ? 460 : 320;
+    const maxGridH = stageView === 'paper' ? 480 : 360;
+    const cellPx = Math.max(4, Math.floor(Math.min(maxGridW / cols, maxGridH / rows)));
     const gridW = cols * cellPx;
     const gridH = rows * cellPx;
 
@@ -270,12 +276,17 @@ export function CreatePatternView() {
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Mini top & left rulers
-    ctx.fillStyle = '#F8FAFC';
+    // Physical ruler strips
+    ctx.fillStyle = '#FAF9F6';
     ctx.fillRect(ruler, 0, gridW, ruler);
     ctx.fillRect(0, ruler, ruler, gridH);
-    ctx.fillStyle = '#475569';
-    ctx.font = '9px "JetBrains Mono", monospace';
+    ctx.strokeStyle = '#E4E1D8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ruler, 0, gridW, ruler);
+    ctx.strokeRect(0, ruler, ruler, gridH);
+
+    ctx.fillStyle = '#57534E';
+    ctx.font = '600 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const step = cellPx < 11 ? 5 : 2;
@@ -302,22 +313,26 @@ export function CreatePatternView() {
       }
     }
 
-    // Crisp grid lines
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
-    ctx.lineWidth = 0.6;
+    // Crisp major/minor graph paper lines
     for (let c = 0; c <= cols; c++) {
+      const major = c % 5 === 0 || c === cols;
+      ctx.strokeStyle = major ? 'rgba(37, 99, 235, 0.28)' : 'rgba(120, 113, 108, 0.22)';
+      ctx.lineWidth = major ? 0.9 : 0.55;
       ctx.beginPath();
       ctx.moveTo(ruler + c * cellPx, ruler);
       ctx.lineTo(ruler + c * cellPx, ruler + gridH);
       ctx.stroke();
     }
     for (let r = 0; r <= rows; r++) {
+      const major = r % 5 === 0 || r === rows;
+      ctx.strokeStyle = major ? 'rgba(37, 99, 235, 0.28)' : 'rgba(120, 113, 108, 0.22)';
+      ctx.lineWidth = major ? 0.9 : 0.55;
       ctx.beginPath();
       ctx.moveTo(ruler, ruler + r * cellPx);
       ctx.lineTo(ruler + gridW, ruler + r * cellPx);
       ctx.stroke();
     }
-  }, [verification]);
+  }, [verification, stageView]);
 
   const handleOpenGuide = async () => {
     if (!verification || !originalUrl) return;
@@ -384,270 +399,416 @@ export function CreatePatternView() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900">
-            Upload Drawing & Verify Paper Fit
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Upload your image, enter your physical paper columns and rows (e.g. 21 × 30), and
-            verify whether it can be drawn cleanly before following the guide.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void handleFile(f);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700"
-          >
-            <Upload className="w-3.5 h-3.5" /> Browse Image
-          </button>
-          <button
-            type="button"
-            onClick={() => void handlePasteButton()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700"
-          >
-            <Clipboard className="w-3.5 h-3.5" /> Paste
-          </button>
-        </div>
-      </div>
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleFile(f);
+          e.target.value = '';
+        }}
+      />
 
       {!originalUrl ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDraggingFile(true);
-          }}
-          onDragLeave={() => setIsDraggingFile(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDraggingFile(false);
-            const f = e.dataTransfer.files?.[0];
-            if (f) void handleFile(f);
-          }}
-          className={`rounded-2xl border-2 border-dashed p-10 text-center bg-white transition-colors ${
-            isDraggingFile
-              ? 'border-indigo-500 bg-indigo-50/40'
-              : 'border-slate-300 hover:border-indigo-300'
-          }`}
-        >
-          <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
-            <ImageIcon className="w-6 h-6" />
+        <div className="max-w-4xl mx-auto py-4 sm:py-8 space-y-8">
+          <div className="text-center space-y-3">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDCD2] bg-white px-3 py-1 text-[11px] font-semibold text-stone-700 shadow-2xs">
+              <Sparkles className="w-3 h-3 text-blue-600" />
+              Paper Fit Verifier · 1:1 & Scaled Check
+            </div>
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-zinc-900">
+              Turn any drawing into a clear paper guide.
+            </h1>
+            <p className="text-sm text-stone-600 max-w-xl mx-auto leading-relaxed">
+              Upload your artwork, enter your physical paper dimensions (such as{' '}
+              <span className="font-mono-coord font-semibold text-zinc-800">21 × 30</span>), and
+              verify instantly whether it can be drawn without losing detail.
+            </p>
           </div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Step 1: Drop or choose the drawing you want to draw on paper
-          </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            Supports PNG, JPG, JPEG, and WEBP (pixel art, graph-paper drawings, cross-stitch, or
-            illustrations). You can also paste with Cmd/Ctrl+V.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3 mt-5">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 text-xs font-semibold shadow-xs"
-            >
-              Choose Image File
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void handleLoadImageUrl(createSampleSpriteDataUrl('gem'), 'Crystal Gem')
-              }
-              className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 text-xs font-medium"
-            >
-              Try Sample Crystal Gem (16×16)
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void handleLoadImageUrl(createSampleSpriteDataUrl('penguin_demo'), 'Pixel Heart')
-              }
-              className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 py-2.5 text-xs font-medium"
-            >
-              Try Sample Heart (16×16)
-            </button>
+
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(true);
+            }}
+            onDragLeave={() => setIsDraggingFile(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingFile(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) void handleFile(f);
+            }}
+            className={`paper-surface rounded-3xl p-8 sm:p-12 text-center transition-all ${
+              isDraggingFile ? 'ring-2 ring-blue-600 bg-blue-50/30' : ''
+            }`}
+          >
+            <div className="w-14 h-14 rounded-2xl bg-zinc-900 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <ImageIcon className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-bold text-zinc-900">
+              Drop your drawing here to check paper fit
+            </h2>
+            <p className="text-xs text-stone-500 mt-1.5 max-w-md mx-auto">
+              PNG, JPG, JPEG, or WEBP — graph-paper photos, pixel art, or cross-stitch designs.
+              Press <kbd className="font-mono-coord rounded border border-stone-300 bg-stone-50 px-1.5 py-0.5">Cmd/Ctrl + V</kbd> anywhere to paste.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-6">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white px-5 py-2.5 text-xs font-semibold shadow-sm transition-colors"
+              >
+                <Upload className="w-4 h-4" />
+                Choose Image File
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePasteButton()}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#DFDCD2] bg-[#FAF9F6] hover:bg-[#F3F1EC] text-zinc-800 px-4 py-2.5 text-xs font-semibold transition-colors"
+              >
+                <Clipboard className="w-4 h-4 text-stone-600" />
+                Paste from Clipboard
+              </button>
+            </div>
+          </div>
+
+          {/* Visual Sample Cards */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 text-center">
+              Or test instantly with a sample drawing
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+              <button
+                type="button"
+                onClick={() =>
+                  void handleLoadImageUrl(sampleThumbs.gem, 'Crystal Gem')
+                }
+                className="paper-surface rounded-2xl p-3.5 flex items-center gap-3.5 text-left hover:border-zinc-400 transition-all group"
+              >
+                <div className="w-16 h-16 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1.5 flex items-center justify-center shrink-0">
+                  {sampleThumbs.gem && (
+                    <img
+                      src={sampleThumbs.gem}
+                      alt="Crystal Gem"
+                      className="w-full h-full object-contain rounded"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors">
+                    Try Sample Crystal Gem (16×16)
+                  </div>
+                  <div className="text-[11px] text-stone-500 mt-0.5">
+                    Crisp gridded sprite · Fits 1:1 on 21×30 paper
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 group-hover:translate-x-0.5 transition-all" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void handleLoadImageUrl(sampleThumbs.heart, 'Pixel Heart')
+                }
+                className="paper-surface rounded-2xl p-3.5 flex items-center gap-3.5 text-left hover:border-zinc-400 transition-all group"
+              >
+                <div className="w-16 h-16 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1.5 flex items-center justify-center shrink-0">
+                  {sampleThumbs.heart && (
+                    <img
+                      src={sampleThumbs.heart}
+                      alt="Pixel Heart"
+                      className="w-full h-full object-contain rounded"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors">
+                    Try Sample Heart (16×16)
+                  </div>
+                  <div className="text-[11px] text-stone-500 mt-0.5">
+                    Starter 2-colour motif · Instant row instructions
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 group-hover:translate-x-0.5 transition-all" />
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Uploaded Image vs Verified Paper Preview */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              <div className="border-b border-slate-100 px-4 py-2.5 bg-slate-50/70 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800">Uploaded Drawing</span>
-                {verification && (
-                  <span className="font-mono-coord text-[11px] text-slate-500">
-                    Native: {verification.nativeCols}×{verification.nativeRows}
-                  </span>
-                )}
-              </div>
-              <div className="p-4 bg-checkerboard flex items-center justify-center min-h-[260px]">
-                <canvas
-                  ref={sourceCanvasRef}
-                  onClick={handleSourceClick}
-                  className={`max-w-full rounded border border-slate-200 ${
-                    pickingBgKey ? 'cursor-crosshair ring-2 ring-indigo-500' : ''
-                  }`}
-                />
-              </div>
+        <div className="space-y-5">
+          {/* Editorial Top Strip */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-zinc-900">
+                Upload Drawing & Verify Paper Fit
+              </h1>
+              <p className="text-xs text-stone-600">
+                Inspect how your artwork maps onto your physical squares before starting the guide.
+              </p>
             </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-              <div className="border-b border-slate-100 px-4 py-2.5 bg-slate-50/70 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800">
-                  Preview on Your {paperCols}×{paperRows} Paper
-                </span>
-                {verification && (
-                  <span className="font-mono-coord text-[11px] text-indigo-700 font-medium">
-                    {verification.fittedCols}×{verification.fittedRows} placed
-                  </span>
-                )}
-              </div>
-              <div className="p-4 bg-slate-50 flex items-center justify-center min-h-[260px]">
-                <canvas
-                  ref={paperPreviewCanvasRef}
-                  className="max-w-full rounded border border-slate-200 shadow-2xs bg-white"
-                />
-              </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white hover:bg-stone-50 px-3 py-2 text-xs font-semibold text-zinc-800 shadow-2xs"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Change Image
+              </button>
+              <button
+                type="button"
+                onClick={() => void handlePasteButton()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white hover:bg-stone-50 px-3 py-2 text-xs font-semibold text-zinc-800 shadow-2xs"
+              >
+                <Clipboard className="w-3.5 h-3.5" /> Paste
+              </button>
             </div>
           </div>
 
-          {/* Right: Paper Size + Verification Result */}
-          <div className="lg:col-span-5 space-y-4">
-            {/* Step 2: Physical Paper Columns & Rows */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Grid3x3 className="w-4 h-4 text-indigo-600" />
-                Step 2: Your Paper Size
-              </div>
-
-              <label className="block">
-                <span className="text-[11px] font-medium text-slate-600">Guide Name</span>
-                <input
-                  type="text"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium"
-                />
-              </label>
-
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-[11px] font-medium text-slate-600">
-                    Paper Columns (Width)
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={paperCols}
-                    onChange={(e) =>
-                      setPaperCols(Math.max(1, Math.min(200, Number(e.target.value) || 1)))
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-coord text-sm font-semibold text-slate-900"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[11px] font-medium text-slate-600">
-                    Paper Rows (Height)
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={200}
-                    value={paperRows}
-                    onChange={(e) =>
-                      setPaperRows(Math.max(1, Math.min(200, Number(e.target.value) || 1)))
-                    }
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono-coord text-sm font-semibold text-slate-900"
-                  />
-                </label>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { c: 21, r: 30, label: '21 × 30 (1cm Paper)' },
-                  { c: 30, r: 30, label: '30 × 30' },
-                  { c: 40, r: 40, label: '40 × 40' },
-                ].map((preset) => (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Visual Drafting Stage */}
+            <div className="lg:col-span-7 paper-surface rounded-2xl overflow-hidden">
+              <div className="border-b border-[#E4E1D8] bg-[#FAF9F6] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg bg-[#ECE9E1] p-0.5 border border-[#E2DFD6]">
                   <button
-                    key={preset.label}
                     type="button"
-                    onClick={() => {
-                      setPaperCols(preset.c);
-                      setPaperRows(preset.r);
-                    }}
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                      paperCols === preset.c && paperRows === preset.r
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                    onClick={() => setStageView('split')}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      stageView === 'split'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-stone-600 hover:text-zinc-900'
                     }`}
                   >
-                    {preset.label}
+                    Side-by-Side
                   </button>
-                ))}
-                {verification &&
-                  (verification.nativeCols !== paperCols ||
-                    verification.nativeRows !== paperRows) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPaperCols(verification.nativeCols);
-                        setPaperRows(verification.nativeRows);
-                      }}
-                      className="rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700"
-                    >
-                      Match Native ({verification.nativeCols}×{verification.nativeRows})
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStageView('paper')}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                      stageView === 'paper'
+                        ? 'bg-white text-zinc-900 shadow-2xs'
+                        : 'text-stone-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    Zoom Paper ({paperCols}×{paperRows})
+                  </button>
+                </div>
+
+                {verification && (
+                  <div className="flex items-center gap-2 font-mono-coord text-[11px]">
+                    <span className="text-stone-500">
+                      Native {verification.nativeCols}×{verification.nativeRows}
+                    </span>
+                    <span className="text-stone-300">→</span>
+                    <span className="font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5">
+                      {verification.fittedCols}×{verification.fittedRows} on {paperCols}×{paperRows}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <label className="block pt-1">
-                <div className="flex justify-between text-[11px] text-slate-600">
-                  <span>Max Pencil / Marker Colours</span>
-                  <span className="font-mono-coord font-medium">{maxColors}</span>
-                </div>
-                <input
-                  type="range"
-                  min={2}
-                  max={24}
-                  value={maxColors}
-                  onChange={(e) => setMaxColors(Number(e.target.value))}
-                  className="w-full accent-indigo-600 mt-1"
-                />
-              </label>
+              <div className="p-5 sm:p-6 bg-drafting-desk min-h-[400px] flex flex-col sm:flex-row items-center justify-center gap-5">
+                {stageView === 'split' && (
+                  <>
+                    <div className="flex flex-col items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                        Uploaded Drawing
+                      </span>
+                      <div className="bg-checkerboard rounded-xl border border-[#DFDCD2] p-2.5 shadow-sm">
+                        <canvas
+                          ref={sourceCanvasRef}
+                          onClick={handleSourceClick}
+                          className={`max-w-full rounded ${
+                            pickingBgKey ? 'cursor-crosshair ring-2 ring-blue-600' : ''
+                          }`}
+                        />
+                      </div>
+                    </div>
 
-              {/* Optional minimal image clean-up */}
-              <div className="border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setCleanupOpen((v) => !v)}
-                  className="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-slate-900"
-                >
-                  <span>Optional Photo Clean-up (Rotate / Remove Background)</span>
-                  {cleanupOpen ? (
-                    <ChevronUp className="w-4 h-4" />
-                  ) : (
-                    <ChevronDown className="w-4 h-4" />
-                  )}
-                </button>
-                {cleanupOpen && (
-                  <div className="mt-3 space-y-2.5 text-xs">
-                    <div className="flex items-center gap-2">
+                    <div className="hidden sm:flex flex-col items-center text-stone-400">
+                      <ArrowRight className="w-5 h-5" />
+                    </div>
+                  </>
+                )}
+
+                <div className="flex flex-col items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    Your {paperCols}×{paperRows} Paper Sheet
+                  </span>
+                  <div className="rounded-xl border border-[#DFDCD2] bg-white p-2 shadow-md">
+                    <canvas ref={paperPreviewCanvasRef} className="max-w-full rounded" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Precision Verification Dock */}
+            <div className="lg:col-span-5 space-y-4">
+              {/* Step 2: Paper Dimensions */}
+              <div className="paper-surface rounded-2xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-800">
+                    <Grid3x3 className="w-4 h-4 text-blue-600" />
+                    Your Paper Dimensions
+                  </div>
+                  <span className="font-mono-coord text-[11px] text-stone-500">
+                    {paperCols * paperRows} squares
+                  </span>
+                </div>
+
+                <label className="block">
+                  <span className="text-[11px] font-semibold text-stone-600">Guide Title</span>
+                  <input
+                    type="text"
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#DFDCD2] bg-[#FAF9F6] focus:bg-white px-3 py-2 text-xs font-semibold text-zinc-900 focus:outline-none focus:border-blue-500"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <span className="text-[11px] font-semibold text-stone-600">
+                      Paper Columns (Width)
+                    </span>
+                    <div className="mt-1 flex items-center rounded-xl border border-[#DFDCD2] bg-[#FAF9F6] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setPaperCols((c) => Math.max(1, c - 1))}
+                        className="px-2.5 py-2 text-stone-600 hover:bg-[#ECE9E1]"
+                        aria-label="Decrease columns"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={paperCols}
+                        aria-label="Paper Columns (Width)"
+                        onChange={(e) =>
+                          setPaperCols(Math.max(1, Math.min(200, Number(e.target.value) || 1)))
+                        }
+                        className="w-full bg-transparent text-center font-mono-coord text-sm font-bold text-zinc-900 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPaperCols((c) => Math.min(200, c + 1))}
+                        className="px-2.5 py-2 text-stone-600 hover:bg-[#ECE9E1]"
+                        aria-label="Increase columns"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] font-semibold text-stone-600">
+                      Paper Rows (Height)
+                    </span>
+                    <div className="mt-1 flex items-center rounded-xl border border-[#DFDCD2] bg-[#FAF9F6] overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setPaperRows((r) => Math.max(1, r - 1))}
+                        className="px-2.5 py-2 text-stone-600 hover:bg-[#ECE9E1]"
+                        aria-label="Decrease rows"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={200}
+                        value={paperRows}
+                        aria-label="Paper Rows (Height)"
+                        onChange={(e) =>
+                          setPaperRows(Math.max(1, Math.min(200, Number(e.target.value) || 1)))
+                        }
+                        className="w-full bg-transparent text-center font-mono-coord text-sm font-bold text-zinc-900 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPaperRows((r) => Math.min(200, r + 1))}
+                        className="px-2.5 py-2 text-stone-600 hover:bg-[#ECE9E1]"
+                        aria-label="Increase rows"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { c: 21, r: 30, label: '21 × 30 (1cm Paper)' },
+                    { c: 30, r: 30, label: '30 × 30' },
+                    { c: 40, r: 40, label: '40 × 40' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setPaperCols(preset.c);
+                        setPaperRows(preset.r);
+                      }}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                        paperCols === preset.c && paperRows === preset.r
+                          ? 'border-zinc-900 bg-zinc-900 text-white'
+                          : 'border-[#DFDCD2] bg-[#FAF9F6] hover:bg-[#ECE9E1] text-zinc-700'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  {verification &&
+                    (verification.nativeCols !== paperCols ||
+                      verification.nativeRows !== paperRows) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaperCols(verification.nativeCols);
+                          setPaperRows(verification.nativeRows);
+                        }}
+                        className="rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-700"
+                      >
+                        Match Native ({verification.nativeCols}×{verification.nativeRows})
+                      </button>
+                    )}
+                </div>
+
+                <label className="block pt-1">
+                  <div className="flex justify-between text-[11px] font-semibold text-stone-600">
+                    <span>Max Colours</span>
+                    <span className="font-mono-coord text-zinc-900">{maxColors}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={2}
+                    max={24}
+                    value={maxColors}
+                    onChange={(e) => setMaxColors(Number(e.target.value))}
+                    className="w-full accent-zinc-900 mt-1"
+                  />
+                </label>
+
+                <div className="border-t border-[#E4E1D8] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setCleanupOpen((v) => !v)}
+                    className="w-full flex items-center justify-between text-xs font-semibold text-stone-600 hover:text-zinc-900"
+                  >
+                    <span>Optional Photo Clean-up (Rotate / Remove BG)</span>
+                    {cleanupOpen ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+                  {cleanupOpen && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                       <button
                         type="button"
                         onClick={() =>
@@ -656,18 +817,21 @@ export function CreatePatternView() {
                             rotation: ((a.rotation + 90) % 360) as 0 | 90 | 180 | 270,
                           }))
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DFDCD2] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium"
                       >
                         <RotateCw className="w-3.5 h-3.5" /> Rotate 90°
                       </button>
-                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-zinc-700">
                         <input
                           type="checkbox"
                           checked={adjustments.bgRemovalEnabled}
                           onChange={(e) =>
-                            setAdjustments((a) => ({ ...a, bgRemovalEnabled: e.target.checked }))
+                            setAdjustments((a) => ({
+                              ...a,
+                              bgRemovalEnabled: e.target.checked,
+                            }))
                           }
-                          className="rounded border-slate-300 text-indigo-600"
+                          className="rounded border-stone-300 accent-zinc-900"
                         />
                         Remove paper background
                       </label>
@@ -675,99 +839,121 @@ export function CreatePatternView() {
                         <button
                           type="button"
                           onClick={() => setPickingBgKey((v) => !v)}
-                          className={`rounded-lg border px-2 py-1 text-[11px] inline-flex items-center gap-1 ${
+                          className={`rounded-lg border px-2 py-1 text-[11px] font-semibold inline-flex items-center gap-1 ${
                             pickingBgKey
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'border-slate-200'
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'border-[#DFDCD2] bg-white'
                           }`}
                         >
                           <Pipette className="w-3 h-3" /> Pick BG
                         </button>
                       )}
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Step 3: Drawability Verification Card */}
-            {verification && (
-              <div
-                className={`rounded-2xl border p-5 space-y-3 ${
-                  verification.status === 'fits_exact'
-                    ? 'border-emerald-200 bg-emerald-50/60'
-                    : verification.status === 'fits_scaled'
-                      ? 'border-amber-200 bg-amber-50/60'
-                      : 'border-red-200 bg-red-50/70'
-                }`}
-              >
-                <div className="flex items-start gap-2.5">
-                  {verification.status === 'fits_exact' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                  ) : verification.status === 'fits_scaled' ? (
-                    <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                  ) : (
-                    <XCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
                   )}
+                </div>
+              </div>
+
+              {/* Step 3: Drawability Verification Result */}
+              {verification && (
+                <div
+                  className={`rounded-2xl border p-5 space-y-3.5 shadow-sm ${
+                    verification.status === 'fits_exact'
+                      ? 'border-emerald-300 bg-emerald-50/80'
+                      : verification.status === 'fits_scaled'
+                        ? 'border-amber-300 bg-amber-50/80'
+                        : 'border-red-300 bg-red-50/85'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    {verification.status === 'fits_exact' ? (
+                      <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                    ) : verification.status === 'fits_scaled' ? (
+                      <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+                    )}
+                    <div className="space-y-1">
+                      <div className="inline-block font-mono-coord text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/80 text-zinc-700">
+                        {verification.status === 'fits_exact'
+                          ? 'FIT VERIFIED · 1:1'
+                          : verification.status === 'fits_scaled'
+                            ? 'SCALED TO FIT'
+                            : 'SHEET TOO SMALL'}
+                      </div>
+                      <h2 className="text-sm font-bold text-zinc-900 leading-snug">
+                        {verification.headline}
+                      </h2>
+                      <p className="text-xs text-stone-700 leading-relaxed">
+                        {verification.explanation}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Fidelity Progress Gauge */}
                   <div className="space-y-1">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Step 3: Paper Verification Result
+                    <div className="flex justify-between text-[11px] font-semibold text-stone-700">
+                      <span>Detail Accuracy</span>
+                      <span className="font-mono-coord">{verification.fidelityPercent}%</span>
                     </div>
-                    <h2 className="text-sm font-semibold text-slate-900">
-                      {verification.headline}
-                    </h2>
-                    <p className="text-xs text-slate-700 leading-relaxed">
-                      {verification.explanation}
-                    </p>
+                    <div className="h-1.5 rounded-full bg-white/80 overflow-hidden border border-black/5">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          verification.status === 'fits_exact'
+                            ? 'bg-emerald-600'
+                            : verification.status === 'fits_scaled'
+                              ? 'bg-amber-600'
+                              : 'bg-red-600'
+                        }`}
+                        style={{ width: `${verification.fidelityPercent}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                  <div className="rounded-lg bg-white/90 border border-slate-200/80 py-1.5">
-                    <div className="text-[10px] text-slate-500">Native Size</div>
-                    <div className="font-mono-coord text-xs font-semibold text-slate-900">
-                      {verification.nativeCols}×{verification.nativeRows}
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-white/90 border border-black/5 py-1.5">
+                      <div className="text-[10px] font-medium text-stone-500">Native</div>
+                      <div className="font-mono-coord text-xs font-bold text-zinc-900">
+                        {verification.nativeCols}×{verification.nativeRows}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-white/90 border border-black/5 py-1.5">
+                      <div className="text-[10px] font-medium text-stone-500">Detail Kept</div>
+                      <div className="font-mono-coord text-xs font-bold text-zinc-900">
+                        {verification.fidelityPercent}%
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-white/90 border border-black/5 py-1.5">
+                      <div className="text-[10px] font-medium text-stone-500">Colours</div>
+                      <div className="font-mono-coord text-xs font-bold text-zinc-900">
+                        {verification.retainedColors}/{verification.nativeColors}
+                      </div>
                     </div>
                   </div>
-                  <div className="rounded-lg bg-white/90 border border-slate-200/80 py-1.5">
-                    <div className="text-[10px] text-slate-500">Detail Kept</div>
-                    <div className="font-mono-coord text-xs font-semibold text-slate-900">
-                      {verification.fidelityPercent}%
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-white/90 border border-slate-200/80 py-1.5">
-                    <div className="text-[10px] text-slate-500">Colours</div>
-                    <div className="font-mono-coord text-xs font-semibold text-slate-900">
-                      {verification.retainedColors}/{verification.nativeColors}
-                    </div>
-                  </div>
-                </div>
 
-                {!verification.canDraw ? (
-                  <div className="space-y-2 pt-1">
+                  {!verification.canDraw ? (
                     <button
                       type="button"
                       onClick={() => {
                         setPaperCols(verification.minRecommendedCols);
                         setPaperRows(verification.minRecommendedRows);
                       }}
-                      className="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white py-2.5 text-xs font-semibold"
+                      className="w-full rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white py-2.5 text-xs font-semibold shadow-sm transition-colors"
                     >
                       Use Minimum Drawable Size ({verification.minRecommendedCols} ×{' '}
                       {verification.minRecommendedRows})
                     </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenGuide()}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 text-xs font-semibold shadow-xs transition-colors"
-                  >
-                    Open Paper Drawing Guide <ArrowRight className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            )}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenGuide()}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white py-2.5 text-xs font-semibold shadow-sm transition-colors"
+                    >
+                      Open Paper Drawing Guide <ArrowRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

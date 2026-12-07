@@ -66,20 +66,21 @@ export function ExportView() {
 
   if (!project) {
     return (
-      <div className="p-8 max-w-xl mx-auto text-center space-y-3">
-        <Printer className="w-8 h-8 text-slate-400 mx-auto" />
-        <h2 className="text-base font-semibold text-slate-900">No Pattern Selected for Export</h2>
-        <p className="text-xs text-slate-500">
-          Open a project or create a new pattern to export sharp PDFs, PNGs, CSVs, or print
-          sheets.
-        </p>
-        <button
-          type="button"
-          onClick={() => setNav('create')}
-          className="rounded-lg bg-indigo-600 text-white px-4 py-2 text-xs font-medium"
-        >
-          Upload & Verify Drawing
-        </button>
+      <div className="p-8 max-w-xl mx-auto">
+        <div className="paper-surface rounded-3xl p-8 text-center space-y-3">
+          <Printer className="w-8 h-8 text-stone-400 mx-auto" />
+          <h2 className="text-base font-bold text-zinc-900">No Drawing Guide Selected</h2>
+          <p className="text-xs text-stone-500">
+            Upload a drawing and verify your paper size first to print or export sheets.
+          </p>
+          <button
+            type="button"
+            onClick={() => setNav('create')}
+            className="rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white px-4 py-2 text-xs font-semibold"
+          >
+            Upload & Verify Drawing
+          </button>
+        </div>
       </div>
     );
   }
@@ -125,9 +126,11 @@ export function ExportView() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">Export & Print Studio</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {project.name} • {project.cols} × {project.rows} pattern
+          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
+            Print & Export Sheet
+          </h1>
+          <p className="text-xs text-stone-600 mt-0.5">
+            {project.name} · {project.cols} × {project.rows} squares
           </p>
         </div>
 
@@ -135,14 +138,14 @@ export function ExportView() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DFDCD2] bg-white hover:bg-stone-50 px-3.5 py-2 text-xs font-semibold text-zinc-800 shadow-2xs"
           >
             <Printer className="w-3.5 h-3.5" /> Print Grid Sheet
           </button>
           <button
             type="button"
             onClick={handlePrimaryExport}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-semibold shadow-xs"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white px-4 py-2 text-xs font-semibold shadow-sm"
           >
             <Download className="w-3.5 h-3.5" /> Download {options.format.toUpperCase()}
           </button>
@@ -151,10 +154,9 @@ export function ExportView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Configuration Panel */}
-        <div className="no-print lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
-          {/* Format Selector */}
+        <div className="no-print lg:col-span-4 paper-surface rounded-2xl p-5 space-y-5">
           <div className="space-y-2">
-            <span className="text-xs font-semibold text-slate-800">Export Format</span>
+            <span className="text-xs font-bold text-zinc-900">Export Format</span>
             <div className="grid grid-cols-2 gap-2">
               {(
                 [
@@ -169,32 +171,31 @@ export function ExportView() {
                   key={fmt}
                   type="button"
                   onClick={() => setOptions((o) => ({ ...o, format: fmt }))}
-                  className={`rounded-xl border p-2.5 text-left flex items-center gap-2 transition-colors ${
+                  className={`rounded-xl border p-2.5 text-left flex items-center gap-2 transition-all ${
                     options.format === fmt
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs'
+                      : 'border-[#E4E1D8] bg-[#FAF9F6] hover:bg-[#EFECE6] text-zinc-800'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="text-xs font-medium">{label}</span>
+                  <span className="text-xs font-semibold">{label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Paper & PDF Options */}
           {options.format === 'pdf' && (
-            <div className="space-y-3 pt-3 border-t border-slate-100">
-              <span className="text-xs font-semibold text-slate-800">PDF Page Layout</span>
+            <div className="space-y-3 pt-3 border-t border-[#E4E1D8]">
+              <span className="text-xs font-bold text-zinc-900">PDF Page Layout</span>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
-                  <span className="text-[11px] text-slate-600">Paper Size</span>
+                  <span className="text-[11px] font-medium text-stone-600">Paper Size</span>
                   <select
                     value={options.paperSize}
                     onChange={(e) =>
                       setOptions((o) => ({ ...o, paperSize: e.target.value as PaperSize }))
                     }
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#DFDCD2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-medium"
                   >
                     <option value="a4">A4 (210 × 297 mm)</option>
                     <option value="a3">A3 (297 × 420 mm)</option>
@@ -204,7 +205,7 @@ export function ExportView() {
                 </label>
 
                 <label className="block">
-                  <span className="text-[11px] text-slate-600">Orientation</span>
+                  <span className="text-[11px] font-medium text-stone-600">Orientation</span>
                   <select
                     value={options.orientation}
                     onChange={(e) =>
@@ -213,7 +214,7 @@ export function ExportView() {
                         orientation: e.target.value as PaperOrientation,
                       }))
                     }
-                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    className="mt-1 w-full rounded-lg border border-[#DFDCD2] bg-[#FAF9F6] px-2.5 py-1.5 text-xs font-medium"
                   >
                     <option value="portrait">Portrait</option>
                     <option value="landscape">Landscape</option>
@@ -224,7 +225,7 @@ export function ExportView() {
               {options.paperSize === 'custom' && (
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="text-[11px] text-slate-600">Width (mm)</span>
+                    <span className="text-[11px] text-stone-600">Width (mm)</span>
                     <input
                       type="number"
                       min={80}
@@ -236,11 +237,11 @@ export function ExportView() {
                           customWidthMm: Math.max(80, Number(e.target.value) || 210),
                         }))
                       }
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1 font-mono-coord text-xs"
+                      className="mt-1 w-full rounded-lg border border-[#DFDCD2] px-2.5 py-1 font-mono-coord text-xs"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[11px] text-slate-600">Height (mm)</span>
+                    <span className="text-[11px] text-stone-600">Height (mm)</span>
                     <input
                       type="number"
                       min={80}
@@ -252,28 +253,28 @@ export function ExportView() {
                           customHeightMm: Math.max(80, Number(e.target.value) || 297),
                         }))
                       }
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-1 font-mono-coord text-xs"
+                      className="mt-1 w-full rounded-lg border border-[#DFDCD2] px-2.5 py-1 font-mono-coord text-xs"
                     />
                   </label>
                 </div>
               )}
 
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 pt-1">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-zinc-700 pt-1">
                 <input
                   type="checkbox"
                   checked={options.splitPages}
                   onChange={(e) =>
                     setOptions((o) => ({ ...o, splitPages: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-indigo-600"
+                  className="rounded border-stone-300 accent-zinc-900"
                 />
-                Split large pattern across multiple printable pages
+                Split large pattern across multiple pages
               </label>
 
               {options.splitPages && (
-                <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+                <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#FAF9F6] border border-[#E4E1D8] p-2.5">
                   <label className="block">
-                    <span className="text-[11px] text-slate-600">Cols / page</span>
+                    <span className="text-[11px] text-stone-600">Cols / page</span>
                     <input
                       type="number"
                       min={5}
@@ -285,11 +286,11 @@ export function ExportView() {
                           cellsPerPageCols: Math.max(5, Number(e.target.value) || 25),
                         }))
                       }
-                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono-coord text-xs"
+                      className="mt-1 w-full rounded border border-[#DFDCD2] bg-white px-2 py-1 font-mono-coord text-xs"
                     />
                   </label>
                   <label className="block">
-                    <span className="text-[11px] text-slate-600">Rows / page</span>
+                    <span className="text-[11px] text-stone-600">Rows / page</span>
                     <input
                       type="number"
                       min={5}
@@ -301,7 +302,7 @@ export function ExportView() {
                           cellsPerPageRows: Math.max(5, Number(e.target.value) || 35),
                         }))
                       }
-                      className="mt-1 w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono-coord text-xs"
+                      className="mt-1 w-full rounded border border-[#DFDCD2] bg-white px-2 py-1 font-mono-coord text-xs"
                     />
                   </label>
                 </div>
@@ -310,10 +311,10 @@ export function ExportView() {
           )}
 
           {(options.format === 'png' || options.format === 'jpg') && (
-            <div className="pt-3 border-t border-slate-100 space-y-2">
-              <div className="flex justify-between text-xs text-slate-700">
-                <span className="font-semibold">Resolution Scale</span>
-                <span className="font-mono-coord">{options.scaleFactor}x</span>
+            <div className="pt-3 border-t border-[#E4E1D8] space-y-2">
+              <div className="flex justify-between text-xs text-zinc-700">
+                <span className="font-bold">Resolution Scale</span>
+                <span className="font-mono-coord font-semibold">{options.scaleFactor}x</span>
               </div>
               <input
                 type="range"
@@ -324,14 +325,13 @@ export function ExportView() {
                 onChange={(e) =>
                   setOptions((o) => ({ ...o, scaleFactor: Number(e.target.value) }))
                 }
-                className="w-full accent-indigo-600"
+                className="w-full accent-zinc-900"
               />
             </div>
           )}
 
-          {/* Included Elements */}
-          <div className="pt-3 border-t border-slate-100 space-y-2">
-            <span className="text-xs font-semibold text-slate-800">Include in Output</span>
+          <div className="pt-3 border-t border-[#E4E1D8] space-y-2">
+            <span className="text-xs font-bold text-zinc-900">Include in Output</span>
             {(
               [
                 ['includeRulers', 'Numbered Top & Left Rulers'],
@@ -342,12 +342,15 @@ export function ExportView() {
                 ['includeProgress', 'Progress Completion Checkmarks'],
               ] as const
             ).map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
+              <label
+                key={key}
+                className="flex items-center gap-2 cursor-pointer text-xs text-zinc-700"
+              >
                 <input
                   type="checkbox"
                   checked={options[key]}
                   onChange={(e) => setOptions((o) => ({ ...o, [key]: e.target.checked }))}
-                  className="rounded border-slate-300 text-indigo-600"
+                  className="rounded border-stone-300 accent-zinc-900"
                 />
                 {label}
               </label>
@@ -355,20 +358,20 @@ export function ExportView() {
           </div>
         </div>
 
-        {/* Live Sheet Preview (Also serves as Printable Grid Sheet) */}
-        <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white p-5 flex flex-col items-center">
+        {/* Live Sheet Preview */}
+        <div className="lg:col-span-8 paper-surface rounded-2xl p-5 flex flex-col items-center">
           <div className="no-print w-full flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-slate-700">
+            <span className="text-xs font-bold text-zinc-800">
               Live Printable Sheet Preview
             </span>
-            <span className="font-mono-coord text-[11px] text-slate-500">
-              {project.cols}×{project.rows} • {project.sheetConfig.unit}
+            <span className="font-mono-coord text-[11px] font-medium text-stone-500">
+              {project.cols}×{project.rows} · {project.sheetConfig.unit}
             </span>
           </div>
-          <div className="w-full overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-4 flex justify-center">
+          <div className="w-full overflow-auto rounded-xl border border-[#E4E1D8] bg-[#F3F1EC] p-4 flex justify-center">
             <canvas
               ref={previewRef}
-              className="max-w-full h-auto bg-white shadow-xs rounded"
+              className="max-w-full h-auto bg-white shadow-md rounded border border-[#E4E1D8]"
             />
           </div>
         </div>
