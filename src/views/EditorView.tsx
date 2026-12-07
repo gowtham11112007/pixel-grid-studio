@@ -540,6 +540,39 @@ export function EditorView() {
                     </button>
                   </div>
 
+                  {/* Row Completion Scrubber (1..rows) */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-semibold text-stone-500">
+                      <span>Row Progress Map</span>
+                      <span className="font-mono-coord">1–{project.rows}</span>
+                    </div>
+                    <div className="flex items-center gap-0.5 rounded-lg bg-[#F3F1EC] p-1 border border-[#E4E1D8]">
+                      {progressSummary.rowStats.map((rs) => {
+                        const isCur = rs.row === safeGuideRow;
+                        const isDone = rs.percent === 100;
+                        const isPartial = rs.completed > 0 && rs.percent < 100;
+                        return (
+                          <button
+                            key={rs.row}
+                            type="button"
+                            onClick={() => handleSelectRow(rs.row)}
+                            title={`Row ${rs.row}: ${rs.completed}/${rs.total} drawn`}
+                            className={`flex-1 h-3 rounded-[2px] transition-all ${
+                              isCur
+                                ? 'bg-blue-600 ring-1 ring-blue-700 scale-y-125'
+                                : isDone
+                                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                                  : isPartial
+                                    ? 'bg-amber-400 hover:bg-amber-500'
+                                    : 'bg-[#DDD9CE] hover:bg-stone-400'
+                            }`}
+                            aria-label={`Jump to row ${rs.row}`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {/* Visual Row Strip Preview */}
                   <div className="space-y-1">
                     <div

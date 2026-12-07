@@ -34,18 +34,22 @@ import {
 } from '../engine/paperVerifier';
 import { rgbToHex } from '../engine/palette';
 
-function createSampleSpriteDataUrl(variant: 'gem' | 'heart'): string {
-  const size = 256;
-  const gridN = 16;
-  const cell = size / gridN;
+function createSampleSpriteDataUrl(variant: 'gem' | 'heart' | 'penguin'): string {
+  const isPenguin = variant === 'penguin';
+  const gridCols = isPenguin ? 24 : 16;
+  const gridRows = isPenguin ? 29 : 16;
+  const cell = isPenguin ? 12 : 16;
+  const margin = isPenguin ? 18 : 0;
+  const width = gridCols * cell + margin * 2;
+  const height = gridRows * cell + margin * 2;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
   ctx.fillStyle = '#F8FAFC';
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, width, height);
 
   const gemRows = [
     '................',
@@ -85,37 +89,76 @@ function createSampleSpriteDataUrl(variant: 'gem' | 'heart'): string {
     '................',
   ];
 
-  const rows = variant === 'gem' ? gemRows : heartRows;
+  const penguinRows = [
+    '........KKKKKKKK........',
+    '.......KBBBBBBBBK.......',
+    '.....KKBBBBBBBBBBKK.....',
+    '....KBBBBBBBBBBBBBBK....',
+    '...KBBBBBBBBBBBBBBBBK...',
+    '..KBBBBBBBBBBBBBBBBBBK..',
+    '..KBBWWWBBBBBBBBWWWBBK..',
+    '.KBBWWWWWBBBBBBWWWWWBK..',
+    '.KBWWWWWWWBBBBWWWWWWWBK.',
+    'KBBWWWEEDWWBBWWDEEEWWBBK',
+    'KBWWWEEDDWBBBBWDDDEWWWBK',
+    'KBWWWDDDDWBYBBWDDDDWWWBK',
+    'KBWWWWDDWYYYYYYWDDWWWWBK',
+    'KBWWPPWWWWOOOOOWWWWPPWBK',
+    '.KWWPPWWWWWYYWWWWWWPPWK.',
+    '.KBWWWWWWWWWWWWWWWWWWBK.',
+    '..KBBWWWWWWWWWWWWWWBBK..',
+    '...KKBBWWWWWWWWWWBBKK...',
+    '..KBBBWWWWWWWWWWWWBBBK..',
+    '.KBBBBWWWWWWWWWWWWBBBBK.',
+    'KBBBKWWWWWWWWWWWWWWKBBBK',
+    'KBBBKWWWWWWWWWWWWWWKBBBK',
+    'KBBBKWWWWWWWWWWWWWWKBBBK',
+    '.KKBBBWWWWWWWWWWWWBBBKK.',
+    '...KBBBWWWWWWWWWWBBBK...',
+    '....KBBBBWWWWWWBBBBK....',
+    '.....KYYYBBBBBBYYYK.....',
+    '.....OYYYOKKKKOYYYO.....',
+    '......OOO......OOO......',
+  ];
+
+  const rows =
+    variant === 'gem' ? gemRows : variant === 'heart' ? heartRows : penguinRows;
   const map: Record<string, string> = {
-    K: '#0F172A',
+    K: '#1E2B43',
     C: '#38BDF8',
     W: '#FFFFFF',
-    B: '#2563EB',
-    D: '#1E3A8A',
+    B: '#496786',
+    D: '#3F261F',
+    E: '#3F261F',
     R: '#DC2626',
+    P: '#F8D1C8',
+    Y: '#FCC908',
+    O: '#FA9808',
   };
 
-  for (let r = 0; r < gridN; r++) {
+  for (let r = 0; r < gridRows; r++) {
     const line = rows[r] ?? '';
-    for (let c = 0; c < gridN; c++) {
+    for (let c = 0; c < gridCols; c++) {
       const ch = line[c] ?? '.';
       const hex = map[ch];
       if (!hex) continue;
       ctx.fillStyle = hex;
-      ctx.fillRect(c * cell, r * cell, cell, cell);
+      ctx.fillRect(margin + c * cell, margin + r * cell, cell, cell);
     }
   }
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+  ctx.strokeStyle = isPenguin ? 'rgba(59, 130, 246, 0.25)' : 'rgba(148, 163, 184, 0.35)';
   ctx.lineWidth = 1;
-  for (let i = 0; i <= gridN; i++) {
+  for (let i = 0; i <= Math.ceil(width / cell); i++) {
     ctx.beginPath();
     ctx.moveTo(i * cell, 0);
-    ctx.lineTo(i * cell, size);
+    ctx.lineTo(i * cell, height);
     ctx.stroke();
+  }
+  for (let j = 0; j <= Math.ceil(height / cell); j++) {
     ctx.beginPath();
-    ctx.moveTo(0, i * cell);
-    ctx.lineTo(size, i * cell);
+    ctx.moveTo(0, j * cell);
+    ctx.lineTo(width, j * cell);
     ctx.stroke();
   }
 
@@ -146,10 +189,16 @@ export function CreatePatternView() {
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [pickingBgKey, setPickingBgKey] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [hoverPaperCell, setHoverPaperCell] = useState<{
+    col: number;
+    row: number;
+    hex: string | null;
+  } | null>(null);
 
   const [sampleThumbs] = useState(() => ({
     gem: typeof document !== 'undefined' ? createSampleSpriteDataUrl('gem') : '',
     heart: typeof document !== 'undefined' ? createSampleSpriteDataUrl('heart') : '',
+    penguin: typeof document !== 'undefined' ? createSampleSpriteDataUrl('penguin') : '',
   }));
 
   const handleLoadImageUrl = useCallback(
@@ -398,6 +447,30 @@ export function CreatePatternView() {
     pushToast({ type: 'info', title: `Paper background key set to ${hex}` });
   };
 
+  const handlePaperPreviewHover = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = paperPreviewCanvasRef.current;
+    if (!canvas || !verification) return;
+    const rect = canvas.getBoundingClientRect();
+    const ruler = 24;
+    const { cols, rows, cells } = verification.paperResult;
+    const scaleX = canvas.width / Math.max(1, rect.width);
+    const scaleY = canvas.height / Math.max(1, rect.height);
+    const lx = (e.clientX - rect.left) * scaleX - ruler;
+    const ly = (e.clientY - rect.top) * scaleY - ruler;
+    const gridW = canvas.width - ruler;
+    const gridH = canvas.height - ruler;
+    if (lx < 0 || ly < 0 || lx >= gridW || ly >= gridH) {
+      setHoverPaperCell(null);
+      return;
+    }
+    const cellW = gridW / cols;
+    const cellH = gridH / rows;
+    const col = Math.min(cols, Math.max(1, Math.floor(lx / cellW) + 1));
+    const row = Math.min(rows, Math.max(1, Math.floor(ly / cellH) + 1));
+    const hex = cells[(row - 1) * cols + (col - 1)] ?? null;
+    setHoverPaperCell({ col, row, hex });
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
       <input
@@ -429,6 +502,24 @@ export function CreatePatternView() {
             </p>
           </div>
 
+          <div className="grid grid-cols-3 gap-2 max-w-xl mx-auto text-center">
+            {[
+              ['01', 'Upload Artwork'],
+              ['02', 'Verify Paper Fit'],
+              ['03', 'Draw Row by Row'],
+            ].map(([num, label]) => (
+              <div
+                key={num}
+                className="rounded-xl border border-[#E4E1D8] bg-white/80 px-3 py-2 flex items-center justify-center gap-2"
+              >
+                <span className="font-mono-coord text-[10px] font-bold text-blue-600">
+                  {num}
+                </span>
+                <span className="text-[11px] font-semibold text-zinc-800">{label}</span>
+              </div>
+            ))}
+          </div>
+
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -441,10 +532,15 @@ export function CreatePatternView() {
               const f = e.dataTransfer.files?.[0];
               if (f) void handleFile(f);
             }}
-            className={`paper-surface rounded-3xl p-8 sm:p-12 text-center transition-all ${
+            className={`relative paper-surface rounded-3xl p-8 sm:p-12 text-center transition-all ${
               isDraggingFile ? 'ring-2 ring-blue-600 bg-blue-50/30' : ''
             }`}
           >
+            {/* Subtle Architectural Corner Registration Marks */}
+            <span className="pointer-events-none absolute top-4 left-4 w-3 h-3 border-t-2 border-l-2 border-stone-300 rounded-tl-xs" />
+            <span className="pointer-events-none absolute top-4 right-4 w-3 h-3 border-t-2 border-r-2 border-stone-300 rounded-tr-xs" />
+            <span className="pointer-events-none absolute bottom-4 left-4 w-3 h-3 border-b-2 border-l-2 border-stone-300 rounded-bl-xs" />
+            <span className="pointer-events-none absolute bottom-4 right-4 w-3 h-3 border-b-2 border-r-2 border-stone-300 rounded-br-xs" />
             <div className="w-14 h-14 rounded-2xl bg-zinc-900 text-white flex items-center justify-center mx-auto mb-4 shadow-sm">
               <ImageIcon className="w-6 h-6" />
             </div>
@@ -477,19 +573,19 @@ export function CreatePatternView() {
           </div>
 
           {/* Visual Sample Cards */}
-          <div className="space-y-2.5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-stone-500 text-center">
+          <div className="space-y-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 text-center">
               Or test instantly with a sample drawing
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-4xl mx-auto">
               <button
                 type="button"
                 onClick={() =>
                   void handleLoadImageUrl(sampleThumbs.gem, 'Crystal Gem')
                 }
-                className="paper-surface rounded-2xl p-3.5 flex items-center gap-3.5 text-left hover:border-zinc-400 transition-all group"
+                className="paper-surface rounded-2xl p-3 flex items-center gap-3 text-left hover:border-zinc-400 hover:-translate-y-0.5 transition-all group"
               >
-                <div className="w-16 h-16 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1.5 flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1 flex items-center justify-center shrink-0">
                   {sampleThumbs.gem && (
                     <img
                       src={sampleThumbs.gem}
@@ -499,14 +595,41 @@ export function CreatePatternView() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors">
-                    Try Sample Crystal Gem (16×16)
+                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors truncate">
+                    Crystal Gem (16×16)
                   </div>
                   <div className="text-[11px] text-stone-500 mt-0.5">
-                    Crisp gridded sprite · Fits 1:1 on 21×30 paper
+                    Fits 1:1 on 21×30 paper
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void handleLoadImageUrl(sampleThumbs.penguin, 'Graph Paper Penguin')
+                }
+                className="paper-surface rounded-2xl p-3 flex items-center gap-3 text-left hover:border-zinc-400 hover:-translate-y-0.5 transition-all group"
+              >
+                <div className="w-14 h-14 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1 flex items-center justify-center shrink-0">
+                  {sampleThumbs.penguin && (
+                    <img
+                      src={sampleThumbs.penguin}
+                      alt="Graph Paper Penguin"
+                      className="w-full h-full object-contain rounded"
+                    />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors truncate">
+                    Graph Penguin (24×29)
+                  </div>
+                  <div className="text-[11px] text-stone-500 mt-0.5">
+                    Scaled fit on 21×30 sheet
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 shrink-0" />
               </button>
 
               <button
@@ -514,9 +637,9 @@ export function CreatePatternView() {
                 onClick={() =>
                   void handleLoadImageUrl(sampleThumbs.heart, 'Pixel Heart')
                 }
-                className="paper-surface rounded-2xl p-3.5 flex items-center gap-3.5 text-left hover:border-zinc-400 transition-all group"
+                className="paper-surface rounded-2xl p-3 flex items-center gap-3 text-left hover:border-zinc-400 hover:-translate-y-0.5 transition-all group"
               >
-                <div className="w-16 h-16 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1.5 flex items-center justify-center shrink-0">
+                <div className="w-14 h-14 rounded-xl bg-checkerboard border border-[#E4E1D8] p-1 flex items-center justify-center shrink-0">
                   {sampleThumbs.heart && (
                     <img
                       src={sampleThumbs.heart}
@@ -526,14 +649,14 @@ export function CreatePatternView() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors">
-                    Try Sample Heart (16×16)
+                  <div className="text-xs font-bold text-zinc-900 group-hover:text-blue-700 transition-colors truncate">
+                    Pixel Heart (16×16)
                   </div>
                   <div className="text-[11px] text-stone-500 mt-0.5">
-                    Starter 2-colour motif · Instant row instructions
+                    Starter 2-colour motif
                   </div>
                 </div>
-                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-zinc-900 shrink-0" />
               </button>
             </div>
           </div>
@@ -638,8 +761,29 @@ export function CreatePatternView() {
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
                     Your {paperCols}×{paperRows} Paper Sheet
                   </span>
-                  <div className="rounded-xl border border-[#DFDCD2] bg-white p-2 shadow-md">
-                    <canvas ref={paperPreviewCanvasRef} className="max-w-full rounded" />
+                  <div className="relative rounded-xl border border-[#DFDCD2] bg-white p-2 shadow-md">
+                    <canvas
+                      ref={paperPreviewCanvasRef}
+                      onMouseMove={handlePaperPreviewHover}
+                      onMouseLeave={() => setHoverPaperCell(null)}
+                      className="max-w-full rounded cursor-crosshair"
+                    />
+                  </div>
+                  <div className="h-5 flex items-center justify-center">
+                    {hoverPaperCell ? (
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-[#DFDCD2] bg-white px-2.5 py-0.5 text-[10px] font-mono-coord font-semibold text-zinc-800 shadow-2xs">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: hoverPaperCell.hex ?? '#FFFFFF' }}
+                        />
+                        ({hoverPaperCell.col}, {hoverPaperCell.row}) ·{' '}
+                        {hoverPaperCell.hex ?? 'Blank'}
+                      </div>
+                    ) : (
+                      <span className="font-mono-coord text-[10px] text-stone-500">
+                        Hover paper preview to inspect coordinates
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

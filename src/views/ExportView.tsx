@@ -6,6 +6,8 @@ import {
   Table2,
   FileJson,
   Download,
+  Layers,
+  Check,
 } from 'lucide-react';
 import { useStudioStore } from '../store/useStudioStore';
 import type {
@@ -21,11 +23,20 @@ import {
   generateProjectJson,
   renderExportCanvas,
 } from '../engine/exportEngine';
+import { renderPatternThumbnail } from '../engine/patternLibrary';
 
 export function ExportView() {
-  const project = useStudioStore((s) => s.currentProject);
+  const projects = useStudioStore((s) => s.projects);
+  const currentProject = useStudioStore((s) => s.currentProject);
+  const openProject = useStudioStore((s) => s.openProject);
   const setNav = useStudioStore((s) => s.setNav);
   const pushToast = useStudioStore((s) => s.pushToast);
+
+  const [selectedId, setSelectedId] = useState<string | null>(
+    currentProject?.id ?? projects[0]?.id ?? null,
+  );
+  const project =
+    projects.find((p) => p.id === selectedId) ?? currentProject ?? projects[0] ?? null;
 
   const previewRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -69,7 +80,7 @@ export function ExportView() {
       <div className="p-8 max-w-xl mx-auto">
         <div className="paper-surface rounded-3xl p-8 text-center space-y-3">
           <Printer className="w-8 h-8 text-stone-400 mx-auto" />
-          <h2 className="text-base font-bold text-zinc-900">No Drawing Guide Selected</h2>
+          <h2 className="text-base font-bold text-zinc-900">No Saved Guides Yet</h2>
           <p className="text-xs text-stone-500">
             Upload a drawing and verify your paper size first to print or export sheets.
           </p>
@@ -87,16 +98,21 @@ export function ExportView() {
 
   const slug = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'pixelgrid';
 
+  const handleSelectProject = (id: string) => {
+    setSelectedId(id);
+    openProject(id, false);
+  };
+
   const handlePrimaryExport = () => {
     try {
       if (options.format === 'pdf') {
         exportProjectAsPdf(project, options);
-        pushToast({ type: 'success', title: 'PDF exported successfully' });
+        pushToast({ type: 'success', title: `Exported "${project.name}" PDF` });
       } else if (options.format === 'png' || options.format === 'jpg') {
         exportProjectAsImage(project, options);
         pushToast({
           type: 'success',
-          title: `${options.format.toUpperCase()} image exported`,
+          title: `Exported "${project.name}" ${options.format.toUpperCase()}`,
         });
       } else if (options.format === 'csv') {
         downloadTextFile(
@@ -123,14 +139,14 @@ export function ExportView() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-5">
       <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-900">
             Print & Export Sheet
           </h1>
           <p className="text-xs text-stone-600 mt-0.5">
-            {project.name} · {project.cols} × {project.rows} squares
+            Choose any saved drawing guide below and export a sharp PDF, PNG, CSV, or print sheet.
           </p>
         </div>
 
@@ -151,6 +167,58 @@ export function ExportView() {
           </button>
         </div>
       </div>
+
+      {/* Interactive Saved Pattern Switcher Strip */}
+      {projects.length > 0 && (
+        <div className="no-print paper-surface rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 shrink-0">
+            <Layers className="w-4 h-4 text-blue-600" />
+            <span className="text-xs font-bold text-zinc-900">
+              Pattern to Print / Export:
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 flex-1">
+            {projects.map((p) => {
+              const active = p.id === project.id;
+              const thumb =
+                p.thumbnailDataUrl ||
+                renderPatternThumbnail(p.cells, p.cols, p.rows, 64);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleSelectProject(p.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left shrink-0 transition-all ${
+                    active
+                      ? 'border-zinc-900 bg-zinc-900 text-white shadow-xs'
+                      : 'border-[#E4E1D8] bg-[#FAF9F6] hover:bg-[#EFECE6] text-zinc-800'
+                  }`}
+                >
+                  <span className="w-6 h-6 rounded-md bg-white border border-black/10 p-0.5 flex items-center justify-center shrink-0">
+                    {thumb && (
+                      <img src={thumb} alt={p.name} className="w-full h-full object-contain" />
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-semibold truncate max-w-[130px]">
+                      {p.name}
+                    </span>
+                    <span
+                      className={`block font-mono-coord text-[10px] ${
+                        active ? 'text-stone-300' : 'text-stone-500'
+                      }`}
+                    >
+                      {p.cols}×{p.rows}
+                    </span>
+                  </span>
+                  {active && <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Configuration Panel */}
@@ -360,18 +428,26 @@ export function ExportView() {
 
         {/* Live Sheet Preview */}
         <div className="lg:col-span-8 paper-surface rounded-2xl p-5 flex flex-col items-center">
-          <div className="no-print w-full flex items-center justify-between mb-3">
-            <span className="text-xs font-bold text-zinc-800">
-              Live Printable Sheet Preview
-            </span>
-            <span className="font-mono-coord text-[11px] font-medium text-stone-500">
-              {project.cols}×{project.rows} · {project.sheetConfig.unit}
+          <div className="no-print w-full flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-zinc-900">
+                Live Printable Proof
+              </span>
+              <span className="font-mono-coord text-[10px] font-semibold rounded bg-[#F3F1EC] px-2 py-0.5 text-stone-600">
+                {project.name}
+              </span>
+            </div>
+            <span className="font-mono-coord text-[11px] font-semibold text-stone-500">
+              {project.cols}×{project.rows} ·{' '}
+              {options.format === 'pdf'
+                ? `${options.paperSize.toUpperCase()} ${options.orientation}`
+                : options.format.toUpperCase()}
             </span>
           </div>
-          <div className="w-full overflow-auto rounded-xl border border-[#E4E1D8] bg-[#F3F1EC] p-4 flex justify-center">
+          <div className="w-full overflow-auto rounded-xl border border-[#E4E1D8] bg-drafting-desk p-5 flex justify-center">
             <canvas
               ref={previewRef}
-              className="max-w-full h-auto bg-white shadow-md rounded border border-[#E4E1D8]"
+              className="max-w-full h-auto bg-white shadow-lg rounded border border-[#DFDCD2]"
             />
           </div>
         </div>

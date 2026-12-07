@@ -428,10 +428,37 @@ export function GridCanvas({
       }
     }
 
-    // Outer pattern boundary
+    // Outer pattern boundary + subtle architectural corner registration marks
     ctx.strokeStyle = '#78716C';
     ctx.lineWidth = 1.25;
     ctx.strokeRect(viewport.panX, viewport.panY, gridW, gridH);
+
+    const mark = 8;
+    const gap = 5;
+    ctx.strokeStyle = '#A8A29E';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(viewport.panX - gap - mark, viewport.panY);
+    ctx.lineTo(viewport.panX - gap, viewport.panY);
+    ctx.moveTo(viewport.panX, viewport.panY - gap - mark);
+    ctx.lineTo(viewport.panX, viewport.panY - gap);
+    // Top-right
+    ctx.moveTo(viewport.panX + gridW + gap, viewport.panY);
+    ctx.lineTo(viewport.panX + gridW + gap + mark, viewport.panY);
+    ctx.moveTo(viewport.panX + gridW, viewport.panY - gap - mark);
+    ctx.lineTo(viewport.panX + gridW, viewport.panY - gap);
+    // Bottom-left
+    ctx.moveTo(viewport.panX - gap - mark, viewport.panY + gridH);
+    ctx.lineTo(viewport.panX - gap, viewport.panY + gridH);
+    ctx.moveTo(viewport.panX, viewport.panY + gridH + gap);
+    ctx.lineTo(viewport.panX, viewport.panY + gridH + gap + mark);
+    // Bottom-right
+    ctx.moveTo(viewport.panX + gridW + gap, viewport.panY + gridH);
+    ctx.lineTo(viewport.panX + gridW + gap + mark, viewport.panY + gridH);
+    ctx.moveTo(viewport.panX + gridW, viewport.panY + gridH + gap);
+    ctx.lineTo(viewport.panX + gridW, viewport.panY + gridH + gap + mark);
+    ctx.stroke();
 
     // Multi-cell rectangular selection overlay
     if (selectionBounds) {
@@ -742,6 +769,19 @@ export function GridCanvas({
     project.sheetConfig.spacing,
   );
 
+  const hudCoord = hoverCoord ?? selectedCoord;
+  const hudHex =
+    hudCoord &&
+    hudCoord.col >= 1 &&
+    hudCoord.col <= project.cols &&
+    hudCoord.row >= 1 &&
+    hudCoord.row <= project.rows
+      ? project.cells[coordToIndex(hudCoord.col, hudCoord.row, project.cols, project.rows)] ?? null
+      : null;
+  const hudColorName = hudHex
+    ? project.palette.find((p) => p.hex.toUpperCase() === hudHex.toUpperCase())?.name ?? hudHex
+    : 'Blank';
+
   return (
     <div
       ref={containerRef}
@@ -795,7 +835,10 @@ export function GridCanvas({
 
           {/* Floating Glassmorphic Coordinate HUD */}
           <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-xl border border-[#DFDCD2] bg-white/92 backdrop-blur-md px-3 py-1.5 shadow-sm text-[11px] text-zinc-800">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+            <span
+              className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+              style={{ backgroundColor: hudHex ?? '#FAF9F6' }}
+            />
             <span className="font-mono-coord font-bold text-zinc-900">
               {hoverCoord
                 ? `(${hoverCoord.col}, ${hoverCoord.row})`
@@ -803,6 +846,14 @@ export function GridCanvas({
                   ? `Sel (${selectedCoord.col}, ${selectedCoord.row})`
                   : `${project.cols}×${project.rows}`}
             </span>
+            {hudCoord && (
+              <>
+                <span className="text-stone-300">·</span>
+                <span className="font-medium text-stone-600 max-w-[110px] truncate">
+                  {hudColorName}
+                </span>
+              </>
+            )}
             <span className="text-stone-300">|</span>
             <span className="font-mono-coord font-medium text-stone-500">
               {Math.round(viewport.zoom * 100)}%

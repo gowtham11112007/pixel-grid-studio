@@ -2,6 +2,12 @@
 
 All notable changes to **PixelGrid Studio** are documented in this file.
 
+## [1.3.0] - 2026-12-07
+### Changed (Pro Flow Cleanup, Print Switcher & Studio Polish)
+- **Clean Header Flow (`src/components/layout/TopBar.tsx`):** Removed the redundant saved-guide switcher pill from the left brand area and scoped guide title / Save / Undo / Redo actions strictly to the `Drawing Guide` view so `Upload & Verify`, `Saved Guides`, and `Print & Export` stay clean and distraction-free.
+- **Selectable Print & Export Guide (`src/views/ExportView.tsx`):** Added an interactive **Pattern to Print / Export** thumbnail switcher bar inside Print & Export so users can switch between any saved guide (instead of always exporting the most recently uploaded artwork).
+- **Drafting Bench & Guide Refinements (`src/views/CreatePatternView.tsx`, `src/components/editor/GridCanvas.tsx`, `src/views/EditorView.tsx`):** Added a 3-step studio ribbon, corner crop marks on the dropzone, clickable `Graph Penguin (24×29)` sample preset, live `(col, row) · hex` coordinate hover readout on the paper preview, architectural corner registration marks, live color swatch + name in the canvas HUD, and an interactive **Row Progress Map** scrubber inside Drawing Guide.
+
 ## [1.2.0] - 2026-12-07
 ### Changed (Architectural Drafting Studio UI/UX Overhaul)
 - **Warm Drafting Studio Design System (`docs/design.md`, `index.html`, `src/index.css`):** Replaced generic indigo/slate SaaS styling with warm drafting-desk stone (`#F3F1EC` dot-matrix surface), tactile crisp paper elevation (`.paper-surface`), `Plus Jakarta Sans` + `JetBrains Mono` typography, Obsidian Ink primary actions, and Blueprint Cobalt (`#2563EB`) drafting guides.
